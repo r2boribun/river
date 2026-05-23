@@ -1,0 +1,1691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>The Archive - Paranoia</title>
+    <style>
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            background-color: #000; 
+            font-family: 'Courier New', Courier, monospace; 
+            user-select: none; 
+        }
+        
+        #ui-layer { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            pointer-events: none; 
+            z-index: 5; 
+        }
+        
+        #crosshair { 
+            position: absolute; 
+            top: 50%; 
+            left: 50%; 
+            width: 4px; 
+            height: 4px; 
+            background: rgba(255, 255, 255, 0.4); 
+            border-radius: 50%; 
+            transform: translate(-50%, -50%); 
+            transition: background 0.3s; 
+        }
+        
+        #objective-tracker { 
+            position: absolute; 
+            top: 20px; 
+            left: 20px; 
+            color: #fff; 
+            font-size: 24px; 
+            font-weight: bold; 
+            text-shadow: 0 0 10px #aaa; 
+            letter-spacing: 2px; 
+            transition: color 0.5s; 
+        }
+        
+        #teleport-hint { 
+            position: absolute; 
+            top: 55px; 
+            left: 20px; 
+            color: #aaa; 
+            font-size: 14px; 
+            text-shadow: 0 0 5px #000; 
+        }
+
+        #danger-overlay {
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            background: radial-gradient(circle at center, transparent 40%, rgba(200, 0, 0, 0.4) 80%, rgba(255, 0, 0, 0.8) 100%); 
+            opacity: 0; 
+            pointer-events: none; 
+            z-index: 3; 
+        }
+
+        #vignette { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            background: radial-gradient(circle at center, transparent 50%, rgba(0,0,0,0.5) 90%, #000 100%); 
+            pointer-events: none; 
+            z-index: 4; 
+            transition: background 2.0s ease-out; 
+        }
+        
+        #effect-overlay { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            background: radial-gradient(circle at center, transparent 30%, rgba(100,0,150,0.4) 100%); 
+            opacity: 0; 
+            pointer-events: none; 
+            z-index: 6; 
+            transition: opacity 0.5s; 
+            mix-blend-mode: screen; 
+        }
+
+        #minimap { 
+            position: absolute; 
+            top: 20px; 
+            right: 20px; 
+            width: 130px; 
+            height: 130px; 
+            border: 2px solid #555; 
+            background: rgba(0,0,0,0.8); 
+            border-radius: 5px; 
+            box-shadow: 0 0 15px rgba(255,255,255,0.1); 
+            opacity: 0.8; 
+            transition: border-color 0.5s; 
+        }
+        
+        #stamina-container { 
+            position: absolute; 
+            bottom: 30px; 
+            left: 50%; 
+            transform: translateX(-50%); 
+            width: 300px; 
+            height: 6px; 
+            background: rgba(255,255,255,0.1); 
+            border: 1px solid #777; 
+            transition: border-color 0.5s; 
+        }
+        
+        #stamina-fill { 
+            width: 100%; 
+            height: 100%; 
+            background: #ddd; 
+            transition: width 0.1s linear, background-color 0.3s; 
+        }
+        
+        #start-screen { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            background: #050505; 
+            display: flex; 
+            flex-direction: column; 
+            justify-content: center; 
+            align-items: center; 
+            color: #aaa; 
+            cursor: pointer; 
+            pointer-events: auto; 
+            z-index: 20; 
+        }
+        
+        #story { 
+            max-width: 650px; 
+            text-align: center; 
+            margin-bottom: 30px; 
+            line-height: 1.6; 
+            font-size: 18px; 
+            color: #ccc; 
+        }
+        
+        h1 { 
+            color: #fff; 
+            letter-spacing: 6px; 
+            text-shadow: 0 0 20px #fff; 
+            font-size: 50px; 
+            margin-bottom: 10px; 
+        }
+        
+        #static-overlay { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            background: url('data:image/svg+xml,%3Csvg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"%3E%3Cfilter id="noiseFilter"%3E%3CfeTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="4" stitchTiles="stitch"/%3E%3C/filter%3E%3Crect width="100%25" height="100%25" filter="url(%23noiseFilter)" opacity="0.15"/%3E%3C/svg%3E'); 
+            opacity: 0; 
+            pointer-events: none; 
+            z-index: 8; 
+            mix-blend-mode: overlay; 
+            transition: opacity 0.1s; 
+        }
+        
+        #blackout-overlay { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            background: #000; 
+            display: none; 
+            z-index: 35; 
+            pointer-events: none; 
+        }
+        
+        #flash-text { 
+            position: absolute; 
+            top: 50%; 
+            left: 50%; 
+            transform: translate(-50%, -50%); 
+            color: #ff0000; 
+            font-size: 10vw; 
+            font-weight: bold; 
+            opacity: 0; 
+            z-index: 36; 
+            pointer-events: none; 
+            text-shadow: 0 0 40px red; 
+            white-space: nowrap; 
+            mix-blend-mode: exclusion; 
+            transition: opacity 0.1s; 
+        }
+        
+        #end-screen { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            background: #000; 
+            display: none; 
+            flex-direction: column; 
+            justify-content: center; 
+            align-items: center; 
+            z-index: 40; 
+        }
+
+        @keyframes pulse { 
+            0% { opacity: 0.2; } 
+            50% { opacity: 1; } 
+            100% { opacity: 0.2; } 
+        }
+    </style>
+</head>
+<body>
+
+    <div id="danger-overlay"></div>
+    <div id="vignette"></div>
+    <div id="effect-overlay"></div>
+    <div id="ui-layer">
+        <div id="objective-tracker">ARTIFACTS: 0 / 5</div>
+        <div id="teleport-hint">[T] = Consume Stamina to Teleport</div>
+        <div id="crosshair"></div>
+        <canvas id="minimap" width="130" height="130"></canvas>
+        <div id="stamina-container">
+            <div id="stamina-fill"></div>
+        </div>
+    </div>
+    
+    <div id="static-overlay"></div>
+    <div id="blackout-overlay"></div>
+    <div id="flash-text">I T  A W A K E N S</div>
+
+    <div id="end-screen">
+        <h1 id="end-title" style="color:red; font-size: 70px;">YOU DIED</h1>
+        <p style="color:#555; cursor:pointer; font-size: 20px;" onclick="location.reload()">[ RESTART ]</p>
+    </div>
+
+    <div id="start-screen">
+        <h1>THE ARCHIVE</h1>
+        <div id="story">
+            The hotel is infested with Parasites. They won't kill you, but they will hunt you down and mess with your mind.<br><br>
+            Collect all <b>5 Red Artifacts</b> scattered in the maze.<br>
+            The main Entity is dormant... but it will awaken once you take the 2nd artifact.<br><br>
+            <i>Controls: WASD to move. Mouse to look. Hold SHIFT to sprint.</i><br>
+            <i><b>Stamina Rule:</b> If you stop sprinting, or run out, you cannot sprint again until stamina is full.</i><br>
+            <i><b>Teleport:</b> Press [T] at full stamina to warp randomly.</i>
+        </div>
+        <p style="color: #fff; animation: pulse 1.5s infinite;">[ ENTER ]</p>
+    </div>
+
+    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.150.1/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.150.1/examples/jsm/"
+        }
+      }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+        // --- MATH VECTORS PRE-ALLOCATION ---
+        const _forwardVec = new THREE.Vector3(); 
+        const _rightVec = new THREE.Vector3(); 
+        const _desiredPos = new THREE.Vector3();
+        const _checkX = new THREE.Vector3(); 
+        const _checkZ = new THREE.Vector3(); 
+        const _sDir = new THREE.Vector3();
+        const _camPos = new THREE.Vector3(); 
+        const _camForward = new THREE.Vector3();
+
+        // --- MAZE SETTINGS ---
+        const MAZE_SIZE = 25; 
+        const TILE_SIZE = 4; 
+        let TOTAL_ARTIFACTS = 5;
+        let artifactsCollected = 0;
+        let phase2Active = false;
+        
+        let mazeLayout = []; 
+        let grid = []; 
+        let artifactObjects = []; 
+        let playerStart, entityStart;
+
+        // --- MAZE GENERATION ALGORITHM ---
+        function generateMaze() {
+            let tempGrid = [];
+            for (let z = 0; z < MAZE_SIZE; z++) {
+                tempGrid[z] = new Array(MAZE_SIZE).fill('W');
+            }
+            
+            const stack = [{ x: 1, z: 1 }];
+            tempGrid[1][1] = '.';
+            
+            const dirs = [
+                { dx: 0, dz: -2 }, 
+                { dx: 0, dz: 2 }, 
+                { dx: -2, dz: 0 }, 
+                { dx: 2, dz: 0 }
+            ];
+
+            while (stack.length > 0) {
+                const current = stack[stack.length - 1]; 
+                const unvisited = [];
+                
+                for (let d of dirs) {
+                    const nx = current.x + d.dx;
+                    const nz = current.z + d.dz;
+                    
+                    if (nx > 0 && nx < MAZE_SIZE - 1 && nz > 0 && nz < MAZE_SIZE - 1 && tempGrid[nz][nx] === 'W') {
+                        unvisited.push({ nx, nz, dx: d.dx, dz: d.dz });
+                    }
+                }
+                
+                if (unvisited.length > 0) {
+                    const next = unvisited[Math.floor(Math.random() * unvisited.length)];
+                    tempGrid[current.z + next.dz / 2][current.x + next.dx / 2] = '.'; 
+                    tempGrid[next.nz][next.nx] = '.';
+                    stack.push({ x: next.nx, z: next.nz });
+                } else {
+                    stack.pop();
+                }
+            }
+
+            for (let i = 0; i < 120; i++) {
+                let rx = Math.floor(Math.random() * (MAZE_SIZE - 2)) + 1; 
+                let rz = Math.floor(Math.random() * (MAZE_SIZE - 2)) + 1;
+                tempGrid[rz][rx] = '.';
+            }
+
+            tempGrid[1][1] = 'P'; 
+            tempGrid[MAZE_SIZE - 2][MAZE_SIZE - 2] = 'E'; 
+
+            let artifactsPlaced = 0;
+            while(artifactsPlaced < TOTAL_ARTIFACTS) {
+                let rx = Math.floor(Math.random() * (MAZE_SIZE - 2)) + 1; 
+                let rz = Math.floor(Math.random() * (MAZE_SIZE - 2)) + 1;
+                
+                if (tempGrid[rz][rx] === '.' && (rx > 6 || rz > 6)) { 
+                    tempGrid[rz][rx] = 'C'; 
+                    artifactsPlaced++; 
+                }
+            }
+            
+            return tempGrid.map(row => row.join(''));
+        }
+
+        mazeLayout = generateMaze();
+
+        // --- GLOBAL VARIABLES ---
+        let camera, scene, renderer, controls, ambientLight;
+        let stalkerGroup, stalkerShards = [], smokeParticles = [];
+        let jumpScareLight, shadowEntity;
+        
+        let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
+        let prevTime = performance.now(); 
+        let gameState = 'playing'; 
+        let entityActive = false; 
+        
+        let flashlight, flashlightFlickering = false;
+        let stalkerTargetPos = new THREE.Vector3();
+        let lastPathTime = 0, headBobTimer = 0;
+
+        let isSprintKeyDown = false, isSprinting = false; 
+        let stamina = 100, canSprint = true;
+        const sprintDepleteRate = 18, sprintRecoverRate = 7; 
+
+        let baseStalkerSpeed = 1.0; 
+        
+        // --- DEBUFF & MINION SYSTEM ---
+        let minions = [];
+        let minionCooldownTimer = 0; 
+        let minionActiveSince = 0;
+        let debuffTimer = 0;
+        
+        // Debuff States
+        let slownessActive = false; 
+        let invertControls = false; 
+        let dizzinessActive = false;
+        let blindnessActive = false;
+        let exhaustionActive = false;
+        let deafnessActive = false;
+
+        // --- BACKGROUND SCARE ENGINE ---
+        // Frequency vastly increased (10-25 seconds)
+        let nextHarmlessScareTime = performance.now() + (Math.random() * 15000 + 10000);
+        let screenShakeTimer = 0;
+
+        // --- AUDIO ---
+        let audioCtx, masterGain;
+        let ambientOsc, ambientFilter, rumbleOsc, rumbleGain, proxGain;
+        let nextHeartBeat = 0, heartRate = 1.0; 
+        let lastPlayerFootstep = 0;
+        let nextFakeScareTime = performance.now() + 999999; 
+        let tinnitusOsc; 
+
+        // --- UI ELEMENTS ---
+        const startScreen = document.getElementById('start-screen'); 
+        const endScreen = document.getElementById('end-screen');
+        const staticOverlay = document.getElementById('static-overlay'); 
+        const effectOverlay = document.getElementById('effect-overlay');
+        const dangerOverlay = document.getElementById('danger-overlay');
+        const staminaFill = document.getElementById('stamina-fill'); 
+        const objectiveTracker = document.getElementById('objective-tracker');
+        const vignette = document.getElementById('vignette'); 
+        const flashText = document.getElementById('flash-text');
+        const blackoutOverlay = document.getElementById('blackout-overlay');
+
+        init();
+        animate();
+
+        // --- TEXTURE GENERATION ---
+        function createWallpaperTexture() {
+            const canvas = document.createElement('canvas'); 
+            canvas.width = 512; 
+            canvas.height = 512; 
+            const ctx = canvas.getContext('2d');
+            
+            ctx.fillStyle = '#3a3532'; 
+            ctx.fillRect(0, 0, 512, 512); 
+            
+            ctx.fillStyle = '#453e3b'; 
+            for(let i=0; i<512; i+=64) {
+                ctx.fillRect(i, 0, 32, 512);
+            }
+            
+            ctx.fillStyle = '#221e1c'; 
+            ctx.fillRect(0, 430, 512, 82); 
+            
+            for(let i=0; i<40000; i++) { 
+                ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.3})`; 
+                ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); 
+            }
+            
+            const tex = new THREE.CanvasTexture(canvas); 
+            tex.wrapS = THREE.RepeatWrapping; 
+            tex.wrapT = THREE.RepeatWrapping; 
+            return tex;
+        }
+
+        function createCarpetTexture() {
+            const canvas = document.createElement('canvas'); 
+            canvas.width = 256; 
+            canvas.height = 256; 
+            const ctx = canvas.getContext('2d');
+            
+            ctx.fillStyle = '#2b2222'; 
+            ctx.fillRect(0, 0, 256, 256);
+            
+            for(let i=0; i<30000; i++) { 
+                const val = Math.random() > 0.5 ? 40 : 0; 
+                ctx.fillStyle = `rgba(${val},${val},${val},0.1)`; 
+                ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); 
+            }
+            
+            const tex = new THREE.CanvasTexture(canvas); 
+            tex.wrapS = THREE.RepeatWrapping; 
+            tex.wrapT = THREE.RepeatWrapping; 
+            tex.repeat.set(2, 2); 
+            return tex;
+        }
+
+        // --- INITIALIZATION ---
+        function init() {
+            scene = new THREE.Scene(); 
+            scene.background = new THREE.Color(0x111111);
+            scene.fog = new THREE.FogExp2(0x111111, 0.015);
+            
+            ambientLight = new THREE.AmbientLight(0x666666); 
+            scene.add(ambientLight);
+
+            camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 100);
+            
+            flashlight = new THREE.SpotLight(0xffeedd, 5.0, 60, Math.PI / 3.5, 0.5, 1.5);
+            flashlight.position.set(0, 0, 0); 
+            flashlight.target.position.set(0, 0, -1);
+            
+            camera.add(flashlight); 
+            camera.add(flashlight.target); 
+            scene.add(camera);
+
+            jumpScareLight = new THREE.PointLight(0xff0000, 0, 30); 
+            camera.add(jumpScareLight);
+
+            renderer = new THREE.WebGLRenderer({ antialias: false }); 
+            renderer.setSize(window.innerWidth, window.innerHeight); 
+            document.body.appendChild(renderer.domElement);
+
+            controls = new PointerLockControls(camera, document.body);
+            
+            startScreen.addEventListener('click', () => { 
+                controls.lock(); 
+                if(!audioCtx) initAudio(); 
+            });
+            
+            controls.addEventListener('lock', () => { 
+                startScreen.style.display = 'none'; 
+            });
+            
+            controls.addEventListener('unlock', () => { 
+                if(gameState === 'playing') startScreen.style.display = 'flex'; 
+            });
+            
+            scene.add(controls.getObject());
+
+            buildMazeFast(); 
+            buildAnomaly(); 
+            buildShadowEntity(); 
+            buildMinions();
+
+            document.addEventListener('keydown', onKeyDown); 
+            document.addEventListener('keyup', onKeyUp);
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        // --- MAZE RENDERING ---
+        function buildMazeFast() {
+            const wallHeight = TILE_SIZE * 2; 
+            
+            const wallGeo = new THREE.BoxGeometry(TILE_SIZE, wallHeight, TILE_SIZE);
+            const floorGeo = new THREE.PlaneGeometry(TILE_SIZE, TILE_SIZE);
+            
+            const wallMat = new THREE.MeshLambertMaterial({ map: createWallpaperTexture() });
+            const floorMat = new THREE.MeshLambertMaterial({ map: createCarpetTexture() });
+            const ceilMat = new THREE.MeshLambertMaterial({ color: 0x222222 }); 
+
+            const objGeo = new THREE.OctahedronGeometry(0.3, 0); 
+            const objMat = new THREE.MeshBasicMaterial({ color: 0xff0000, wireframe: true });
+
+            let wallCount = 0, floorCount = 0;
+            
+            for (let z = 0; z < MAZE_SIZE; z++) {
+                grid[z] = [];
+                for (let x = 0; x < MAZE_SIZE; x++) { 
+                    if (mazeLayout[z][x] === 'W') { 
+                        grid[z][x] = 1; 
+                        wallCount++; 
+                    } else { 
+                        grid[z][x] = 0; 
+                        floorCount++; 
+                    } 
+                }
+            }
+
+            const wallInstancedMesh = new THREE.InstancedMesh(wallGeo, wallMat, wallCount);
+            const floorInstancedMesh = new THREE.InstancedMesh(floorGeo, floorMat, floorCount);
+            const ceilInstancedMesh = new THREE.InstancedMesh(floorGeo, ceilMat, floorCount);
+            
+            const dummy = new THREE.Object3D(); 
+            let wIdx = 0, fIdx = 0;
+
+            for (let z = 0; z < MAZE_SIZE; z++) {
+                for (let x = 0; x < MAZE_SIZE; x++) {
+                    const char = mazeLayout[z][x]; 
+                    const worldX = x * TILE_SIZE; 
+                    const worldZ = z * TILE_SIZE;
+                    
+                    if (char === 'W') {
+                        dummy.rotation.set(0, 0, 0);
+                        dummy.position.set(worldX, wallHeight / 2, worldZ); 
+                        dummy.updateMatrix();
+                        wallInstancedMesh.setMatrixAt(wIdx++, dummy.matrix);
+                    } else {
+                        dummy.rotation.set(-Math.PI / 2, 0, 0);
+                        dummy.position.set(worldX, 0, worldZ); 
+                        dummy.updateMatrix();
+                        floorInstancedMesh.setMatrixAt(fIdx, dummy.matrix);
+                        
+                        dummy.rotation.set(Math.PI / 2, 0, 0);
+                        dummy.position.set(worldX, wallHeight, worldZ); 
+                        dummy.updateMatrix();
+                        ceilInstancedMesh.setMatrixAt(fIdx++, dummy.matrix);
+
+                        if (char === 'P') playerStart = {x: worldX, z: worldZ};
+                        if (char === 'E') entityStart = {x: worldX, z: worldZ};
+                        
+                        if (char === 'C') {
+                            const artifactGroup = new THREE.Group(); 
+                            artifactGroup.position.set(worldX, 1.5, worldZ);
+                            artifactGroup.add(new THREE.Mesh(objGeo, objMat)); 
+                            artifactGroup.add(new THREE.PointLight(0xff0000, 1.5, 6));
+                            
+                            scene.add(artifactGroup); 
+                            artifactObjects.push(artifactGroup); 
+                        }
+                        
+                        if (Math.random() > 0.9) { 
+                            const light = new THREE.PointLight(0xffeebb, 0.4, 15); 
+                            light.position.set(worldX, TILE_SIZE * 1.2, worldZ); 
+                            scene.add(light); 
+                        }
+                    }
+                }
+            }
+            
+            scene.add(wallInstancedMesh, floorInstancedMesh, ceilInstancedMesh);
+            controls.getObject().position.set(playerStart.x, 1.6, playerStart.z);
+        }
+
+        // --- ENTITY BUILDING ---
+        function buildAnomaly() {
+            stalkerGroup = new THREE.Group();
+            const voidMat = new THREE.MeshBasicMaterial({ color: 0x000000 }); 
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff }); 
+            
+            const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5, 1), voidMat); 
+            core.position.y = 1.5;
+            
+            stalkerGroup.add(core); 
+            stalkerShards.push(core);
+
+            for(let i=0; i<25; i++) {
+                const shard = new THREE.Mesh(new THREE.ConeGeometry(0.1+Math.random()*0.3, 0.5+Math.random()*2.5, 3), voidMat);
+                shard.position.set((Math.random()-0.5)*1.5, 1.5 + (Math.random()-0.5)*2.0, (Math.random()-0.5)*1.5);
+                shard.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
+                
+                shard.userData = { 
+                    rx: (Math.random() - 0.5) * 15, 
+                    ry: (Math.random() - 0.5) * 15, 
+                    rz: (Math.random() - 0.5) * 15 
+                };
+                
+                stalkerGroup.add(shard); 
+                stalkerShards.push(shard);
+            }
+            
+            const eye1 = new THREE.Mesh(new THREE.SphereGeometry(0.08), eyeMat); 
+            eye1.position.set(-0.35, 2.2, 0.5); 
+            stalkerGroup.add(eye1);
+            
+            const eye2 = new THREE.Mesh(new THREE.SphereGeometry(0.08), eyeMat); 
+            eye2.position.set(0.35, 2.2, 0.5); 
+            stalkerGroup.add(eye2);
+
+            stalkerGroup.position.set(entityStart.x, 0, entityStart.z); 
+            stalkerTargetPos.copy(stalkerGroup.position);
+            
+            scene.add(stalkerGroup); 
+            stalkerGroup.visible = false;
+
+            const smokeMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5 });
+            for(let i=0; i<40; i++) {
+                const smoke = new THREE.Mesh(new THREE.SphereGeometry(0.2, 4, 4), smokeMat.clone());
+                smoke.visible = false; 
+                scene.add(smoke); 
+                smokeParticles.push({ mesh: smoke, life: 0 });
+            }
+        }
+
+        function buildShadowEntity() {
+            shadowEntity = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 2.5), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+            shadowEntity.visible = false; 
+            scene.add(shadowEntity);
+        }
+
+        // --- MINION BUILDING & LOGIC ---
+        function buildMinions() {
+            const minionGeo = new THREE.TetrahedronGeometry(0.3); 
+            const minionMat = new THREE.MeshBasicMaterial({color: 0xff0000, wireframe: true});
+            
+            for(let i=0; i<4; i++) {
+                let mGroup = new THREE.Group();
+                for(let j=0; j<3; j++) {
+                    let m = new THREE.Mesh(minionGeo, minionMat);
+                    m.position.set((Math.random()-0.5)*0.8, (Math.random()-0.5)*0.8, (Math.random()-0.5)*0.8);
+                    mGroup.add(m);
+                }
+                
+                mGroup.visible = false; 
+                scene.add(mGroup);
+                
+                minions.push({ 
+                    group: mGroup, 
+                    target: new THREE.Vector3(), 
+                    lastPathTime: 0, 
+                    active: false 
+                });
+            }
+            
+            minionCooldownTimer = 0; // Spawn immediately
+        }
+
+        function spawnMinions() {
+            minions.forEach(m => {
+                let rx, rz;
+                do { 
+                    rx = Math.floor(Math.random() * (MAZE_SIZE - 2)) + 1; 
+                    rz = Math.floor(Math.random() * (MAZE_SIZE - 2)) + 1; 
+                } while (grid[rz][rx] !== 0);
+                
+                m.group.position.set(rx * TILE_SIZE, 1.0, rz * TILE_SIZE);
+                m.group.visible = true; 
+                m.active = true;
+            });
+            minionActiveSince = performance.now();
+        }
+
+        function hideMinions() { 
+            minions.forEach(m => { 
+                m.group.visible = false; 
+                m.active = false; 
+            }); 
+            // Minions always come back after exactly 60 seconds of being hidden
+            minionCooldownTimer = performance.now() + 60000; 
+        }
+
+        function applyRandomDebuff() {
+            playSound('teleport', 0.5); 
+            hideMinions();
+            
+            debuffTimer = performance.now() + 15000; // Effect lasts 15 seconds
+
+            const debuffTypes = [
+                'MIND_CONTROL', 
+                'LETHARGY', 
+                'VERTIGO', 
+                'BLINDNESS',
+                'EXHAUSTION',
+                'DEAFNESS'
+            ];
+            const type = debuffTypes[Math.floor(Math.random() * debuffTypes.length)];
+
+            if (type === 'MIND_CONTROL') { 
+                invertControls = true; 
+                flashText.innerText = "M I N D  C O N T R O L"; 
+            } 
+            else if (type === 'LETHARGY') { 
+                slownessActive = true; 
+                flashText.innerText = "L E T H A R G Y"; 
+            } 
+            else if (type === 'VERTIGO') { 
+                dizzinessActive = true; 
+                flashText.innerText = "V E R T I G O"; 
+            } 
+            else if (type === 'BLINDNESS') { 
+                blindnessActive = true; 
+                scene.fog.density = 0.3; // Insanely thick fog
+                flashlight.intensity = 0.5; // Very dim light
+                flashText.innerText = "B L I N D N E S S"; 
+            }
+            else if (type === 'EXHAUSTION') {
+                exhaustionActive = true;
+                stamina = 0; // Drain immediately
+                flashText.innerText = "E X H A U S T I O N";
+            }
+            else if (type === 'DEAFNESS') {
+                deafnessActive = true;
+                flashText.innerText = "D E A F N E S S";
+                if (audioCtx) {
+                    masterGain.gain.setTargetAtTime(0.1, audioCtx.currentTime, 0.1); // Muffle game audio
+                    
+                    tinnitusOsc = audioCtx.createOscillator();
+                    tinnitusOsc.type = 'sine';
+                    tinnitusOsc.frequency.value = 6000;
+                    
+                    let tGain = audioCtx.createGain();
+                    tGain.gain.value = 0.5; // High pitch ringing
+                    
+                    tinnitusOsc.connect(tGain).connect(audioCtx.destination); 
+                    tinnitusOsc.start();
+                }
+            }
+            
+            flashText.style.color = "#aa00ff"; 
+            flashText.style.opacity = 1;
+            
+            setTimeout(() => { 
+                flashText.style.opacity = 0; 
+                flashText.style.color = "#ff0000"; 
+            }, 1500);
+            
+            effectOverlay.style.opacity = 1;
+        }
+
+        function clearDebuffs() {
+            invertControls = false; 
+            slownessActive = false; 
+            dizzinessActive = false;
+            blindnessActive = false;
+            exhaustionActive = false;
+            
+            if (deafnessActive) {
+                deafnessActive = false;
+                if (audioCtx) {
+                    masterGain.gain.setTargetAtTime(1.0, audioCtx.currentTime, 0.5);
+                    if (tinnitusOsc) {
+                        tinnitusOsc.stop();
+                        tinnitusOsc.disconnect();
+                    }
+                }
+            }
+
+            effectOverlay.style.opacity = 0;
+            camera.fov = 70; 
+            camera.updateProjectionMatrix();
+
+            // Return fog and lighting to proper state based on phase
+            if (phase2Active) {
+                scene.fog.density = 0.08 + ((artifactsCollected - 5) * 0.02);
+                flashlight.intensity = 2.0; 
+            } else {
+                const darkness = Math.max(0, (artifactsCollected - 2) / 3);
+                if (artifactsCollected >= 3) {
+                    scene.fog.density = 0.03 + (0.05 * darkness);
+                    flashlight.intensity = 5.0 - (darkness * 2.0); 
+                } else {
+                    scene.fog.density = 0.015;
+                    flashlight.intensity = 5.0;
+                }
+            }
+        }
+
+        // --- AUDIO ENGINE ---
+        function initAudio() {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            masterGain = audioCtx.createGain(); 
+            masterGain.gain.value = 1.0; 
+            masterGain.connect(audioCtx.destination);
+
+            // Base Ambient Wind
+            const bufferSize = audioCtx.sampleRate * 2; 
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0); 
+            
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+            
+            const noiseSrc = audioCtx.createBufferSource(); 
+            noiseSrc.buffer = buffer; 
+            noiseSrc.loop = true;
+            
+            ambientFilter = audioCtx.createBiquadFilter(); 
+            ambientFilter.type = 'lowpass'; 
+            ambientFilter.frequency.value = 200;
+            
+            const ambientGain = audioCtx.createGain(); 
+            ambientGain.gain.value = 0.5;
+            
+            noiseSrc.connect(ambientFilter).connect(ambientGain).connect(masterGain); 
+            noiseSrc.start();
+
+            // Low Rumble
+            rumbleOsc = audioCtx.createOscillator(); 
+            rumbleOsc.type = 'triangle'; 
+            rumbleOsc.frequency.value = 80;
+            
+            rumbleGain = audioCtx.createGain(); 
+            rumbleGain.gain.value = 0; 
+            
+            const rumbleLfo = audioCtx.createOscillator(); 
+            rumbleLfo.type = 'sine'; 
+            rumbleLfo.frequency.value = 0.5;
+            
+            const lfoGain = audioCtx.createGain(); 
+            lfoGain.gain.value = 10;
+            
+            rumbleLfo.connect(lfoGain).connect(rumbleOsc.frequency);
+            rumbleOsc.connect(rumbleGain).connect(masterGain); 
+            
+            rumbleOsc.start(); 
+            rumbleLfo.start();
+
+            // Proximity Radar Buzz
+            const proxOsc = audioCtx.createOscillator(); 
+            proxOsc.type = 'sawtooth'; 
+            proxOsc.frequency.value = 45;
+            
+            const proxLfo = audioCtx.createOscillator(); 
+            proxLfo.type = 'sine'; 
+            proxLfo.frequency.value = 4;
+            
+            const proxLfoGain = audioCtx.createGain(); 
+            proxLfoGain.gain.value = 20;
+            
+            proxLfo.connect(proxLfoGain).connect(proxOsc.frequency);
+            
+            const proxFilter = audioCtx.createBiquadFilter(); 
+            proxFilter.type = 'lowpass'; 
+            proxFilter.frequency.value = 120;
+            
+            proxGain = audioCtx.createGain(); 
+            proxGain.gain.value = 0;
+            
+            proxOsc.connect(proxFilter).connect(proxGain).connect(masterGain);
+            
+            proxOsc.start(); 
+            proxLfo.start();
+        }
+
+        function playSound(type, volume = 0.5) {
+            if (!audioCtx) return; 
+            const t = audioCtx.currentTime;
+            
+            if (type === 'player_step') {
+                const osc = audioCtx.createOscillator(); 
+                osc.type = 'triangle'; 
+                osc.frequency.setValueAtTime(50, t); 
+                osc.frequency.exponentialRampToValueAtTime(10, t + 0.15);
+                
+                const gain = audioCtx.createGain(); 
+                gain.gain.setValueAtTime(volume, t); 
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
+                
+                osc.connect(gain).connect(masterGain); 
+                osc.start(); 
+                osc.stop(t + 0.15);
+            } 
+            else if (type === 'bang') {
+                const dur = 1.5; 
+                const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * dur, audioCtx.sampleRate); 
+                const data = buf.getChannelData(0);
+                for(let i=0; i<buf.length; i++) data[i] = Math.random() * 2 - 1;
+                
+                const src = audioCtx.createBufferSource(); 
+                src.buffer = buf;
+                
+                const filter = audioCtx.createBiquadFilter(); 
+                filter.type = 'lowpass'; 
+                filter.frequency.value = 80;
+                
+                const gain = audioCtx.createGain(); 
+                gain.gain.setValueAtTime(volume * 1.5, t); 
+                gain.gain.exponentialRampToValueAtTime(0.01, t + dur);
+                
+                src.connect(filter).connect(gain).connect(masterGain); 
+                src.start();
+            }
+            else if (type === 'whisper') {
+                const dur = 2.0; 
+                const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * dur, audioCtx.sampleRate); 
+                const data = buf.getChannelData(0);
+                for(let i=0; i<buf.length; i++) data[i] = Math.random() * 2 - 1;
+                
+                const src = audioCtx.createBufferSource(); 
+                src.buffer = buf;
+                
+                const filter = audioCtx.createBiquadFilter(); 
+                filter.type = 'bandpass'; 
+                filter.frequency.value = Math.random() * 1500 + 500; 
+                filter.Q.value = 3;
+                
+                const gain = audioCtx.createGain(); 
+                gain.gain.setValueAtTime(0, t); 
+                gain.gain.linearRampToValueAtTime(volume, t + 0.5); 
+                gain.gain.exponentialRampToValueAtTime(0.01, t + dur);
+                
+                src.connect(filter).connect(gain).connect(masterGain); 
+                src.start(); 
+            }
+            else if (type === 'jumpscare_screech' || type === 'harmless_screech') {
+                const carrier = audioCtx.createOscillator(); 
+                carrier.type = 'sawtooth';
+                carrier.frequency.setValueAtTime(150, t); 
+                carrier.frequency.exponentialRampToValueAtTime(4000, t + 0.2);
+                
+                const mod = audioCtx.createOscillator(); 
+                mod.type = 'square';
+                mod.frequency.setValueAtTime(50, t); 
+                mod.frequency.exponentialRampToValueAtTime(500, t + 0.2);
+                
+                const modGain = audioCtx.createGain(); 
+                modGain.gain.setValueAtTime(2000, t);
+                
+                mod.connect(modGain).connect(carrier.frequency);
+
+                const noiseBuf = audioCtx.createBuffer(1, audioCtx.sampleRate * 2.5, audioCtx.sampleRate);
+                const noiseData = noiseBuf.getChannelData(0); 
+                for(let i=0; i<noiseBuf.length; i++) noiseData[i] = Math.random() * 2 - 1;
+                
+                const noiseSrc = audioCtx.createBufferSource(); 
+                noiseSrc.buffer = noiseBuf;
+
+                const gain = audioCtx.createGain(); 
+                gain.gain.setValueAtTime(0, t); 
+                gain.gain.linearRampToValueAtTime(type === 'harmless_screech' ? 2.0 : 8.0, t + 0.05); 
+                gain.gain.exponentialRampToValueAtTime(0.01, t + (type === 'harmless_screech' ? 0.5 : 2.5));
+                
+                carrier.connect(gain).connect(masterGain); 
+                noiseSrc.connect(gain).connect(masterGain);
+                
+                carrier.start(); 
+                mod.start(); 
+                noiseSrc.start();
+                
+                carrier.stop(t + 2.5); 
+                mod.stop(t + 2.5);
+            }
+            else if (type === 'teleport') {
+                const osc = audioCtx.createOscillator(); 
+                osc.type = 'square'; 
+                osc.frequency.setValueAtTime(50, t); 
+                osc.frequency.exponentialRampToValueAtTime(1500, t + 0.2);
+                
+                const gain = audioCtx.createGain(); 
+                gain.gain.setValueAtTime(volume*2, t); 
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.2);
+                
+                osc.connect(gain).connect(masterGain); 
+                osc.start(); 
+                osc.stop(t + 0.2);
+            }
+        }
+
+        function playHeartbeat(time) {
+            if (!audioCtx) return; 
+            const t = audioCtx.currentTime;
+            
+            const heartOsc = audioCtx.createOscillator(); 
+            heartOsc.type = 'sine'; 
+            heartOsc.frequency.value = 35; 
+            
+            const hGain = audioCtx.createGain(); 
+            hGain.gain.setValueAtTime(0, t); 
+            hGain.gain.linearRampToValueAtTime(8.0, t + 0.05); 
+            hGain.gain.linearRampToValueAtTime(0, t + 0.15);
+            hGain.gain.setValueAtTime(0, t + 0.2); 
+            hGain.gain.linearRampToValueAtTime(8.0, t + 0.25); 
+            hGain.gain.linearRampToValueAtTime(0, t + 0.4);
+            
+            heartOsc.connect(hGain).connect(masterGain); 
+            heartOsc.start(); 
+            heartOsc.stop(t + 0.5);
+            
+            nextHeartBeat = time + (heartRate * 1000);
+        }
+
+        // --- MATH / LOGIC HELPER FUNCTIONS ---
+        function getGridPos(worldPos) { 
+            return { 
+                x: Math.round(worldPos.x / TILE_SIZE), 
+                z: Math.round(worldPos.z / TILE_SIZE) 
+            }; 
+        }
+
+        function calculatePathFor(startWorld, targetWorld) {
+            const startNode = getGridPos(startWorld); 
+            const targetNode = getGridPos(targetWorld);
+            const queue = [[startNode]]; 
+            const visited = new Set([`${startNode.x},${startNode.z}`]);
+            
+            const dirs = [ [0,1], [1,0], [0,-1], [-1,0] ]; 
+
+            while (queue.length > 0) {
+                const path = queue.shift(); 
+                const node = path[path.length - 1];
+                
+                if (node.x === targetNode.x && node.z === targetNode.z) {
+                    return path.length > 1 ? path[1] : targetNode;
+                }
+                
+                for (let d of dirs) {
+                    const nx = node.x + d[0];
+                    const nz = node.z + d[1];
+                    
+                    if (nz >= 0 && nz < MAZE_SIZE && nx >= 0 && nx < MAZE_SIZE && grid[nz][nx] === 0 && !visited.has(`${nx},${nz}`)) {
+                        visited.add(`${nx},${nz}`); 
+                        queue.push([...path, {x: nx, z: nz}]);
+                    }
+                }
+            }
+            return null; 
+        }
+
+        function drawMinimap() {
+            const canvas = document.getElementById('minimap'); 
+            const ctx = canvas.getContext('2d');
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const cellW = canvas.width / MAZE_SIZE;
+            const cellH = canvas.height / MAZE_SIZE;
+
+            ctx.fillStyle = '#222';
+            for (let z = 0; z < MAZE_SIZE; z++) {
+                for (let x = 0; x < MAZE_SIZE; x++) { 
+                    if (grid[z][x] === 1) {
+                        ctx.fillRect(x * cellW, z * cellH, cellW, cellH); 
+                    }
+                }
+            }
+            
+            ctx.fillStyle = '#ff0000';
+            artifactObjects.forEach(art => { 
+                ctx.fillRect(Math.floor(art.position.x / TILE_SIZE) * cellW, Math.floor(art.position.z / TILE_SIZE) * cellH, cellW, cellH); 
+            });
+            
+            ctx.fillStyle = '#ff00ff'; 
+            minions.forEach(m => { 
+                if(m.active) {
+                    ctx.fillRect(Math.floor(m.group.position.x / TILE_SIZE) * cellW, Math.floor(m.group.position.z / TILE_SIZE) * cellH, cellW, cellH); 
+                }
+            });
+
+            const pPos = controls.getObject().position;
+            ctx.fillStyle = '#fff'; 
+            ctx.beginPath(); 
+            ctx.arc((pPos.x / TILE_SIZE) * cellW, (pPos.z / TILE_SIZE) * cellH, cellW/2.0, 0, Math.PI * 2); 
+            ctx.fill();
+        }
+
+        // --- INPUT HANDLING ---
+        function onKeyDown(e) { 
+            if(gameState !== 'playing') return; 
+            switch (e.code) { 
+                case 'KeyW': moveForward = true; break; 
+                case 'KeyA': moveLeft = true; break; 
+                case 'KeyS': moveBackward = true; break; 
+                case 'KeyD': moveRight = true; break; 
+                case 'ShiftLeft': 
+                case 'ShiftRight': isSprintKeyDown = true; break; 
+                case 'KeyT': executeTeleport(); break;
+            } 
+        }
+        
+        function onKeyUp(e) { 
+            switch (e.code) { 
+                case 'KeyW': moveForward = false; break; 
+                case 'KeyA': moveLeft = false; break; 
+                case 'KeyS': moveBackward = false; break; 
+                case 'KeyD': moveRight = false; break; 
+                case 'ShiftLeft': 
+                case 'ShiftRight': isSprintKeyDown = false; break; 
+            } 
+        }
+        
+        function onWindowResize() { 
+            camera.aspect = window.innerWidth / window.innerHeight; 
+            camera.updateProjectionMatrix(); 
+            renderer.setSize(window.innerWidth, window.innerHeight); 
+        }
+
+        function checkCollision(targetPos) {
+            const r = 0.5;
+            const corners = [ 
+                {x: targetPos.x - r, z: targetPos.z - r}, 
+                {x: targetPos.x + r, z: targetPos.z - r}, 
+                {x: targetPos.x - r, z: targetPos.z + r}, 
+                {x: targetPos.x + r, z: targetPos.z + r} 
+            ];
+            
+            for (let c of corners) {
+                const gx = Math.floor((c.x + TILE_SIZE/2) / TILE_SIZE);
+                const gz = Math.floor((c.z + TILE_SIZE/2) / TILE_SIZE);
+                
+                if (gz >= 0 && gz < MAZE_SIZE && gx >= 0 && gx < MAZE_SIZE && grid[gz][gx] === 1) {
+                    return true; 
+                }
+            }
+            return false;
+        }
+
+        function executeTeleport() {
+            if (stamina === 100 && canSprint && !exhaustionActive) {
+                stamina = 0; 
+                canSprint = false; 
+                playSound('teleport', 1.0);
+                
+                let rx, rz; 
+                do { 
+                    rx = Math.floor(Math.random() * (MAZE_SIZE - 2)) + 1; 
+                    rz = Math.floor(Math.random() * (MAZE_SIZE - 2)) + 1; 
+                } while (grid[rz][rx] !== 0);
+                
+                controls.getObject().position.set(rx * TILE_SIZE, 1.6, rz * TILE_SIZE);
+                blackoutOverlay.style.display = 'block'; 
+                
+                setTimeout(() => { 
+                    blackoutOverlay.style.display = 'none'; 
+                }, 500);
+            }
+        }
+
+        // --- BACKGROUND / HARMLESS SCARES ---
+        function triggerHarmlessScare() {
+            const r = Math.random();
+            if (r < 0.25) {
+                playSound('whisper', 2.0);
+            } else if (r < 0.5) {
+                playSound('bang', 2.0);
+                screenShakeTimer = performance.now() + 400; 
+            } else if (r < 0.75) {
+                const oldInt = flashlight.intensity;
+                flashlight.intensity = 0;
+                setTimeout(() => { flashlight.intensity = oldInt; }, 1200);
+            } else {
+                const scaryPhrases = ["I M  H E R E", "D O N T  L O O K", "R U N", "W A K E  U P"];
+                flashText.innerText = scaryPhrases[Math.floor(Math.random() * scaryPhrases.length)];
+                flashText.style.fontSize = "15vw";
+                flashText.style.opacity = 1;
+                playSound('harmless_screech', 0.5); 
+                
+                setTimeout(() => { 
+                    flashText.style.opacity = 0; 
+                    flashText.style.fontSize = "10vw"; 
+                }, 200);
+            }
+        }
+
+        // --- PROCEDURAL SCARES (Entity Based) ---
+        function triggerFakeScare() {
+            const pPos = controls.getObject().position;
+            _camForward.set(0, 0, -1).applyQuaternion(camera.quaternion); 
+            _camForward.y = 0; 
+            _camForward.normalize();
+            
+            _rightVec.set(1, 0, 0).applyQuaternion(camera.quaternion); 
+            _rightVec.y = 0; 
+            _rightVec.normalize();
+            
+            const startPos = pPos.clone().addScaledVector(_camForward, 12).addScaledVector(_rightVec, -5);
+            shadowEntity.position.set(startPos.x, 1.25, startPos.z); 
+            shadowEntity.visible = true;
+            
+            let frames = 0;
+            const dartInterval = setInterval(() => {
+                shadowEntity.position.addScaledVector(_rightVec, 1.8); 
+                frames++; 
+                if(frames > 10) { 
+                    clearInterval(dartInterval); 
+                    shadowEntity.visible = false; 
+                }
+            }, 30);
+        }
+
+        // --- JUMPSCARE (Death) ---
+        function executeDeath() {
+            gameState = 'dead'; 
+            moveForward = false; 
+            moveBackward = false; 
+            moveLeft = false; 
+            moveRight = false;
+            
+            flashlight.intensity = 0; 
+            staticOverlay.style.opacity = 0; 
+            document.getElementById('ui-layer').style.display = 'none';
+            dangerOverlay.style.opacity = 0;
+            vignette.style.background = 'transparent'; 
+            blackoutOverlay.style.display = 'none'; 
+            effectOverlay.style.opacity = 0;
+            
+            ambientLight.color.setHex(0x110000); 
+            scene.background = new THREE.Color(0x330000); 
+            scene.fog.color.setHex(0x330000); 
+            scene.fog.density = 0.15;
+            camera.fov = 100; 
+            camera.updateProjectionMatrix();
+
+            _camPos.copy(controls.getObject().position);
+            _camForward.set(0, 0, -1).applyQuaternion(camera.quaternion);
+            
+            stalkerGroup.position.copy(_camPos).addScaledVector(_camForward, 2.5); 
+            stalkerGroup.position.y = _camPos.y - 1.0; 
+            stalkerGroup.scale.set(3.5, 3.5, 3.5); 
+            stalkerGroup.lookAt(_camPos);
+
+            jumpScareLight.intensity = 40; 
+            playSound('jumpscare_screech');
+
+            setTimeout(() => {
+                gameState = 'ended'; 
+                controls.unlock(); 
+                document.getElementById('end-screen').style.display = 'flex';
+            }, 2000); 
+        }
+
+        // --- GAME PROGRESSION LOGIC ---
+        function handleArtifactCollection() {
+            artifactsCollected++;
+
+            // --- PHASE 2 TRIGGER (The Twist) ---
+            if (artifactsCollected === 5 && !phase2Active) {
+                phase2Active = true;
+                TOTAL_ARTIFACTS = 8;
+                
+                // Spawn 3 more artifacts randomly
+                let artifactsPlaced = 0;
+                while(artifactsPlaced < 3) {
+                    let rx = Math.floor(Math.random() * (MAZE_SIZE - 2)) + 1; 
+                    let rz = Math.floor(Math.random() * (MAZE_SIZE - 2)) + 1;
+                    
+                    if (grid[rz][rx] === 0) { 
+                        grid[rz][rx] = 'C'; 
+                        artifactsPlaced++; 
+                        
+                        const artifactGroup = new THREE.Group(); 
+                        artifactGroup.position.set(rx * TILE_SIZE, 1.5, rz * TILE_SIZE);
+                        const objGeo = new THREE.OctahedronGeometry(0.3, 0); 
+                        const objMat = new THREE.MeshBasicMaterial({ color: 0xff0000, wireframe: true });
+                        artifactGroup.add(new THREE.Mesh(objGeo, objMat)); 
+                        artifactGroup.add(new THREE.PointLight(0xff0000, 1.5, 6));
+                        
+                        scene.add(artifactGroup); 
+                        artifactObjects.push(artifactGroup); 
+                    }
+                }
+
+                // Phase 2 Jumpscare Announcement
+                blackoutOverlay.style.display = 'block'; 
+                setTimeout(() => { blackoutOverlay.style.display = 'none'; }, 200);
+
+                flashText.innerText = "N O W H E R E  T O  R U N";
+                flashText.style.opacity = 1;
+                playSound('harmless_screech', 0.6);
+                setTimeout(() => { flashText.style.opacity = 0; }, 3000);
+            }
+
+            objectiveTracker.innerText = `ARTIFACTS: ${artifactsCollected} / ${TOTAL_ARTIFACTS}`;
+
+            // ENTITY SPAWNS AT CUBE 2
+            if (artifactsCollected === 2) {
+                entityActive = true; 
+                stalkerGroup.visible = true; 
+                stalkerGroup.position.set(entityStart.x, 0, entityStart.z);
+                playSound('bang', 1.5);
+                
+                flashText.innerText = "I T  A W A K E N S";
+                flashText.style.opacity = 1;
+                setTimeout(() => { flashText.style.opacity = 0; }, 2000);
+            }
+
+            // --- PHASE 2 STATE (NIGHTMARE) ---
+            if (phase2Active) {
+                // Entity gradually outspeeds your sprint
+                baseStalkerSpeed = 6.5 + ((artifactsCollected - 5) * 0.5); 
+                
+                // Black and Red World Generation
+                scene.background = new THREE.Color(0x110000);
+                scene.fog.color.setHex(0x550000); 
+                ambientLight.color.setHex(0x220000);
+                flashlight.color.setHex(0xff5555);
+                
+                if(!blindnessActive) {
+                    scene.fog.density = 0.08 + ((artifactsCollected - 5) * 0.02);
+                    flashlight.intensity = 2.0; 
+                }
+                
+                const transp = 10;
+                vignette.style.background = `radial-gradient(circle at center, transparent ${transp}%, rgba(80,0,0,0.95) 60%, #000 100%)`;
+                
+                if (audioCtx) {
+                    playSound('bang', 1.5);
+                    rumbleGain.gain.setValueAtTime(1.0, audioCtx.currentTime); 
+                    rumbleOsc.frequency.setValueAtTime(40, audioCtx.currentTime); 
+                    ambientFilter.frequency.setValueAtTime(2000, audioCtx.currentTime); 
+                }
+            }
+            // --- EASY PHASE ---
+            else if (artifactsCollected < 3) {
+                baseStalkerSpeed = 1.0; 
+                objectiveTracker.style.color = "#ff8888";
+                vignette.style.background = "radial-gradient(circle at center, transparent 40%, rgba(0,0,0,0.6) 85%, #000 100%)";
+                if (audioCtx) {
+                    ambientFilter.frequency.setValueAtTime(300, audioCtx.currentTime); 
+                }
+            } 
+            // --- HARD PHASE ---
+            else {
+                objectiveTracker.style.color = "#ff0000"; 
+                document.getElementById('ui-layer').style.color = "#ff0000"; 
+                document.getElementById('minimap').style.borderColor = "#ff0000";
+                
+                baseStalkerSpeed = 4.0 + ((artifactsCollected - 3) * 1.5); 
+                const darkness = (artifactsCollected - 2) / 3; 
+                
+                ambientLight.color.setHex(0x111111); 
+                if(!blindnessActive) {
+                    scene.fog.density = 0.03 + (0.05 * darkness);
+                    flashlight.intensity = 5.0 - (darkness * 2.0); 
+                }
+                flashlight.angle = (Math.PI / 3.5) - ((Math.PI / 8) * darkness);
+                flashlight.updateMatrixWorld();
+
+                const transp = 30 - (20 * darkness);
+                vignette.style.background = `radial-gradient(circle at center, transparent ${transp}%, rgba(0,0,0,0.95) 70%, #000 100%)`;
+
+                if (audioCtx) {
+                    playSound('bang', 1.0);
+                    rumbleGain.gain.setValueAtTime(0.4 * darkness, audioCtx.currentTime); 
+                    rumbleOsc.frequency.setValueAtTime(80 - (darkness * 30), audioCtx.currentTime); 
+                    ambientFilter.frequency.setValueAtTime(1000, audioCtx.currentTime); 
+                }
+
+                if (nextFakeScareTime > performance.now() + 10000) {
+                    nextFakeScareTime = performance.now() + 5000; 
+                }
+            }
+
+            // ONLY WIN ONCE ALL 8 ARE COLLECTED
+            if (artifactsCollected >= TOTAL_ARTIFACTS) {
+                gameState = 'won'; 
+                controls.unlock();
+                document.getElementById('end-screen').style.display = 'flex'; 
+                document.getElementById('end-title').style.color = "#cc0000"; 
+                document.getElementById('end-title').innerText = "ANOMALY SEALED";
+            }
+        }
+
+        // --- MAIN GAME LOOP ---
+        function animate() {
+            if (gameState === 'ended') return; 
+            
+            requestAnimationFrame(animate);
+
+            const time = performance.now(); 
+            const delta = (time - prevTime) / 1000; 
+            prevTime = time;
+
+            if (gameState === 'dead') {
+                controls.getObject().position.y = _camPos.y + (Math.random() - 0.5) * 0.4;
+                
+                stalkerGroup.position.x += (Math.random() - 0.5) * 0.3; 
+                stalkerGroup.position.y += (Math.random() - 0.5) * 0.3; 
+                stalkerGroup.position.z += (Math.random() - 0.5) * 0.3;
+                
+                stalkerShards.forEach(part => { 
+                    part.rotation.x += Math.random() * 4; 
+                    part.rotation.y += Math.random() * 4; 
+                    part.scale.setScalar(Math.random() * 0.5 + 0.8); 
+                });
+                
+                renderer.render(scene, camera); 
+                return; 
+            }
+
+            if (gameState === 'playing' && controls.isLocked) {
+                const pPos = controls.getObject().position;
+
+                // --- HARMLESS SCARE ENGINE ---
+                if (time > nextHarmlessScareTime) {
+                    triggerHarmlessScare();
+                    // Increased Frequency: 10-25 seconds
+                    nextHarmlessScareTime = time + (Math.random() * 15000 + 10000);
+                }
+
+                // --- AGGRESSIVE MINION HUNTING LOGIC ---
+                if (time > minionCooldownTimer && !minions[0].active && debuffTimer < time) {
+                    spawnMinions();
+                }
+                
+                if (minions[0].active && (time - minionActiveSince > 60000)) {
+                    hideMinions(); 
+                }
+
+                if (debuffTimer > 0 && time > debuffTimer) { 
+                    clearDebuffs(); 
+                    debuffTimer = 0; 
+                }
+
+                minions.forEach((m, idx) => {
+                    if(!m.active) return;
+                    
+                    m.group.children.forEach(c => { 
+                        c.rotation.x += delta*4; 
+                        c.rotation.y += delta*4; 
+                    });
+                    
+                    m.group.position.y = 1.0 + Math.sin(time*0.008 + idx)*0.4;
+
+                    if(time - m.lastPathTime > 150) { 
+                        let nextNode = calculatePathFor(m.group.position, pPos);
+                        if(nextNode) {
+                            m.target.set(nextNode.x * TILE_SIZE, m.group.position.y, nextNode.z * TILE_SIZE);
+                        }
+                        m.lastPathTime = time;
+                    }
+
+                    let mDir = new THREE.Vector3().subVectors(m.target, m.group.position); 
+                    mDir.y = 0;
+                    
+                    if(mDir.length() > 0.2) { 
+                        mDir.normalize(); 
+                        m.group.position.addScaledVector(mDir, 4.5 * delta); 
+                    } else {
+                        let directDir = new THREE.Vector3().subVectors(pPos, m.group.position);
+                        directDir.y = 0;
+                        directDir.normalize();
+                        m.group.position.addScaledVector(directDir, 4.5 * delta);
+                    }
+                    
+                    if(pPos.distanceTo(m.group.position) < 1.8) {
+                        applyRandomDebuff();
+                    }
+                });
+
+                // --- DEBUFF VISUALS ---
+                if(dizzinessActive) {
+                    camera.fov = 70 + Math.sin(time * 0.005) * 20;
+                    camera.updateProjectionMatrix();
+                } else if (camera.fov !== 70) {
+                    camera.fov = 70;
+                    camera.updateProjectionMatrix();
+                }
+
+                let actualForward = moveForward;
+                let actualBackward = moveBackward;
+                let actualLeft = moveLeft;
+                let actualRight = moveRight;
+                
+                if(invertControls) { 
+                    actualForward = moveBackward; 
+                    actualBackward = moveForward; 
+                    actualLeft = moveRight; 
+                    actualRight = moveLeft; 
+                }
+                
+                const isMoving = actualForward || actualBackward || actualLeft || actualRight;
+
+                // --- STAMINA SYSTEM ---
+                if (exhaustionActive) {
+                    stamina = 0;
+                    canSprint = false;
+                    isSprinting = false;
+                } else {
+                    if (isSprintKeyDown && isMoving && canSprint) {
+                        isSprinting = true; 
+                        stamina -= sprintDepleteRate * delta;
+                        if (stamina <= 0) { 
+                            stamina = 0; 
+                            canSprint = false; 
+                        }
+                    } else {
+                        isSprinting = false;
+                        if (stamina < 100) { 
+                            canSprint = false; 
+                            stamina += sprintRecoverRate * delta; 
+                            if (stamina >= 100) { 
+                                stamina = 100; 
+                                canSprint = true; 
+                            } 
+                        }
+                    }
+                }
+                
+                staminaFill.style.width = stamina + '%'; 
+                staminaFill.style.backgroundColor = canSprint ? (artifactsCollected >= 3 ? '#a00' : '#ddd') : '#444';
+
+                // --- MOVEMENT EXECUTION ---
+                _forwardVec.set(0, 0, -1).applyQuaternion(camera.quaternion); 
+                _forwardVec.y = 0; 
+                _forwardVec.normalize();
+                
+                _rightVec.set(1, 0, 0).applyQuaternion(camera.quaternion); 
+                _rightVec.y = 0; 
+                _rightVec.normalize();
+                
+                const currentSprintSpeed = slownessActive ? 3.0 : 7.0;
+                const currentWalkSpeed = slownessActive ? 1.5 : 3.5;
+                const speed = isSprinting ? currentSprintSpeed : currentWalkSpeed;
+                
+                _desiredPos.copy(pPos);
+
+                if (actualForward) _desiredPos.addScaledVector(_forwardVec, speed * delta);
+                if (actualBackward) _desiredPos.addScaledVector(_forwardVec, -speed * delta);
+                if (actualRight) _desiredPos.addScaledVector(_rightVec, speed * delta);
+                if (actualLeft) _desiredPos.addScaledVector(_rightVec, -speed * delta);
+
+                _checkX.set(_desiredPos.x, pPos.y, pPos.z); 
+                if (!checkCollision(_checkX)) pPos.x = _desiredPos.x;
+                
+                _checkZ.set(pPos.x, pPos.y, _desiredPos.z); 
+                if (!checkCollision(_checkZ)) pPos.z = _desiredPos.z;
+
+                let headBobOffset = 0;
+                if (isMoving) {
+                    headBobTimer += delta * (isSprinting ? 14 : 8);
+                    headBobOffset = Math.sin(headBobTimer) * 0.08; 
+                    
+                    if (headBobOffset < -0.07 && time - lastPlayerFootstep > (isSprinting ? 350 : 550)) { 
+                        playSound('player_step', isSprinting ? 0.4 : 0.2); 
+                        lastPlayerFootstep = time; 
+                    }
+                }
+
+                let verticalShake = 0;
+                if (time < screenShakeTimer) {
+                    verticalShake = (Math.random() - 0.5) * 0.5;
+                }
+                
+                controls.getObject().position.y += ((1.6 + headBobOffset + verticalShake) - controls.getObject().position.y) * (verticalShake !== 0 ? 1.0 : 0.1); 
+
+                // --- ARTIFACT CHECKING ---
+                for (let i = artifactObjects.length - 1; i >= 0; i--) {
+                    const art = artifactObjects[i];
+                    art.children[0].rotation.x += delta; 
+                    art.children[0].rotation.y += delta; 
+                    art.children[0].position.y = Math.sin(time * 0.003) * 0.2; 
+                    
+                    if (pPos.distanceTo(art.position) < 2.0) { 
+                        scene.remove(art); 
+                        artifactObjects.splice(i, 1); 
+                        handleArtifactCollection(); 
+                    }
+                }
+
+                // --- MAIN ENTITY LOGIC ---
+                if (entityActive) {
+                    const sPos = stalkerGroup.position; 
+                    const distToStalker = pPos.distanceTo(sPos);
+                    
+                    if (distToStalker < 4.0) { 
+                        executeDeath(); 
+                        return; 
+                    }
+
+                    if (time > nextFakeScareTime && artifactsCollected >= 3) { 
+                        triggerFakeScare(); 
+                        nextFakeScareTime = time + (Math.random() * 12000 + 8000) - (artifactsCollected * 1000); 
+                    }
+
+                    let pathUpdateDelay = phase2Active ? 100 : 200; // Entity tracks tighter in phase 2
+                    if (time - lastPathTime > pathUpdateDelay) { 
+                        const nextNode = calculatePathFor(sPos, pPos); 
+                        if (nextNode) {
+                            stalkerTargetPos.set(nextNode.x * TILE_SIZE, 0, nextNode.z * TILE_SIZE); 
+                        }
+                        lastPathTime = time;
+                    }
+                    
+                    _sDir.subVectors(stalkerTargetPos, sPos); 
+                    _sDir.y = 0;
+                    
+                    if (_sDir.length() > 0.1) { 
+                        _sDir.normalize(); 
+                        sPos.addScaledVector(_sDir, baseStalkerSpeed * delta); 
+                    }
+
+                    stalkerGroup.lookAt(pPos.x, 0, pPos.z);
+                    stalkerGroup.position.x += (Math.random()-0.5)*0.1; 
+                    stalkerGroup.position.z += (Math.random()-0.5)*0.1;
+                    
+                    stalkerShards.forEach((shard, index) => {
+                        if(index > 0 && shard.userData.rx) { 
+                            shard.rotation.x += shard.userData.rx * delta; 
+                            shard.rotation.y += shard.userData.ry * delta; 
+                            shard.rotation.z += shard.userData.rz * delta;
+                            const s = 1.0 + Math.sin(time * 0.01 + index) * 0.5; 
+                            shard.scale.set(s,s,s);
+                        }
+                    });
+
+                    // PROXIMITY SYSTEM (Audio and VISUAL)
+                    if (distToStalker < 35) {
+                        if(proxGain && audioCtx) {
+                            proxGain.gain.setTargetAtTime(((35-distToStalker)/35) * 1.5, audioCtx.currentTime, 0.1);
+                        }
+                        heartRate = Math.max(0.1, distToStalker / 35); 
+                        if (time > nextHeartBeat) playHeartbeat(time);
+
+                        // Visual Proximity Pulse (Bloody screen effect)
+                        let dangerAlpha = (35 - distToStalker) / 35;
+                        let pulseSpeed = 0.005 + (dangerAlpha * 0.015);
+                        let pulse = Math.abs(Math.sin(time * pulseSpeed));
+                        dangerOverlay.style.opacity = dangerAlpha * 0.7 * pulse;
+                    } else {
+                        if(proxGain && audioCtx) {
+                            proxGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+                        }
+                        dangerOverlay.style.opacity = 0;
+                    }
+
+                    if (distToStalker < 18 && !flashlightFlickering && blackoutOverlay.style.display === 'none' && artifactsCollected >= 3) {
+                        staticOverlay.style.opacity = 1.0 - (distToStalker / 18);
+                    } else if (!flashlightFlickering && blackoutOverlay.style.display === 'none') {
+                        staticOverlay.style.opacity = 0;
+                    }
+                }
+
+                drawMinimap();
+            }
+            
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
